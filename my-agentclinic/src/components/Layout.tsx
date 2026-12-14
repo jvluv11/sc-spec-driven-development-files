@@ -1,15 +1,21 @@
 import type { FC, PropsWithChildren } from "hono/jsx";
-import { stylesheetHref } from "../styles/stylesheet.js";
+import { picoStylesheetHref, stylesheetHref } from "../styles/stylesheet.js";
 import { Footer } from "./Footer.js";
 import { Header } from "./Header.js";
 import { Main } from "./Main.js";
 
-export const Layout: FC<PropsWithChildren> = ({ children }) => (
+type LayoutProps = PropsWithChildren<{
+  title?: string;
+}>;
+
+export const Layout: FC<LayoutProps> = ({ children, title = "AgentClinic" }) => (
   <html lang="en">
     <head>
       <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>AgentClinic</title>
+      <meta name="color-scheme" content="light" />
+      <title>{title}</title>
+      <link rel="stylesheet" href={picoStylesheetHref} />
       <link rel="stylesheet" href={stylesheetHref} />
     </head>
     <body>

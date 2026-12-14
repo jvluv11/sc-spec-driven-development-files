@@ -4,3 +4,9 @@ const port = Number(process.env.PORT) || 3000;
 serve({ fetch: app.fetch, port }, (info) => {
     console.log(`Listening on http://localhost:${info.port}`);
 });
+function shutdown() {
+    app.closeDatabase();
+    process.exit(0);
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
