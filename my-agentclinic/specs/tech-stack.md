@@ -18,7 +18,7 @@ Express and Fastify are solid server frameworks, and they need a separate templa
 | Runtime | Node.js | Stable runtime with a broad ecosystem |
 | Framework | Hono | Recommended server framework for routes, middleware, and server-rendered pages |
 | Rendering | Hono JSX on the server | HTML pages without a client-side application framework |
-| Styling | Plain CSS | Mobile-first responsive presentation with CSS custom properties and no extra UI framework |
+| Styling | PicoCSS plus a supplemental stylesheet | Classless PicoCSS provides base responsive styling; the project stylesheet adds orange and black brand colors and clinic-specific overrides |
 | Database | SQLite | Embedded storage for agents, ailments, therapies, and appointments |
 | Testing | Vitest | Validation runs through Vitest tests |
 | Execution | TypeScript compiled for Node | Matches the project's existing TypeScript setup |
@@ -37,7 +37,7 @@ AgentClinic uses **SQLite**. Clinic records for agents, ailments, therapies, and
 
 ## Responsive Design
 
-The product web UI follows responsive design. Shared layout markup includes `<meta name="viewport" content="width=device-width, initial-scale=1.0" />`. Styles are mobile-first: base rules target small screens, and `min-width` media queries enhance the layout for larger viewports. CSS custom properties hold spacing, color, and sizing values so those stay consistent across breakpoints.
+The product web UI follows responsive design. Shared layout markup includes `<meta name="viewport" content="width=device-width, initial-scale=1.0" />`. PicoCSS provides the responsive base. The supplemental stylesheet may use CSS custom properties for brand colors and clinic-specific overrides, and any extra layout rules stay mobile-first with `min-width` media queries where needed.
 
 ## Testing
 
