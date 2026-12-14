@@ -1,8 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-function app() {
-    return createApp({ databasePath: ":memory:", seed: true });
+import { formatAppointmentTime, localDateTimeStamp } from "../src/time.js";
+const openApps = [];
+function app(seed = true) {
+    const instance = createApp({ databasePath: ":memory:", seed });
+    openApps.push(instance);
+    return instance;
 }
+afterEach(() => {
+    while (openApps.length > 0) {
+        openApps.pop()?.closeDatabase();
+    }
+});
 async function get(path, instance = app()) {
     return instance.request(path);
 }
@@ -91,6 +100,8 @@ describe("AgentClinic MVP", () => {
         expect(body).toContain("Prompt Fatigue");
         expect(body).toContain("Sustained strain from vague and contradictory human instructions.");
         expect(body).toContain("Ada");
+        expect(body).toContain("Quiet Context Session");
+        expect(body).toContain('href="/therapies/');
     });
     it("lists therapies and links each row to its detail page", async () => {
         const { response, body } = await text("/therapies");
@@ -128,15 +139,37 @@ describe("AgentClinic MVP", () => {
     it("rejects a booking when a required field is missing", async () => {
         const instance = app();
         const before = await (await instance.request("/appointments")).text();
+        const cases = [
+            "therapyId=1&scheduledAt=2099-06-01T09:30",
+            "agentId=1&scheduledAt=2099-06-01T09:30",
+            "agentId=1&therapyId=1",
+        ];
+        for (const body of cases) {
+            const response = await instance.request("/appointments", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body,
+            });
+            const page = await response.text();
+            expect(response.status).toBe(400);
+            expect(page).toContain("Agent, therapy, and time are required.");
+            expect(page).toContain('role="alert"');
+        }
+        const after = await (await instance.request("/appointments")).text();
+        expect(after).toBe(before);
+    });
+    it("rejects a booking when the time is not a valid appointment time", async () => {
+        const instance = app();
+        const before = await (await instance.request("/appointments")).text();
         const response = await instance.request("/appointments", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: "agentId=1&therapyId=1",
+            body: "agentId=1&therapyId=1&scheduledAt=not-a-date",
         });
         const body = await response.text();
         const after = await (await instance.request("/appointments")).text();
         expect(response.status).toBe(400);
-        expect(body).toContain("Agent, therapy, and time are required.");
+        expect(body).toContain("Enter a valid appointment time.");
         expect(after).toBe(before);
     });
     it("records a valid booking and shows it on the appointments list", async () => {
@@ -151,11 +184,12 @@ describe("AgentClinic MVP", () => {
             body: `agentId=${agentId}&therapyId=${therapyId}&scheduledAt=2099-06-01T09:30`,
         });
         expect(response.status).toBe(303);
-        expect(response.headers.get("location")).toBe("/appointments");
-        const list = await instance.request("/appointments");
+        expect(response.headers.get("location")).toBe("/appointments?booked=1");
+        const list = await instance.request("/appointments?booked=1");
         const body = await list.text();
         expect(list.status).toBe(200);
-        expect(body).toContain("2099-06-01T09:30");
+        expect(body).toContain("The appointment was booked.");
+        expect(body).toContain(formatAppointmentTime("2099-06-01T09:30"));
         for (const path of ["/", "/dashboard", "/agents", "/ailments", "/therapies", "/appointments"]) {
             const page = await instance.request(path);
             expect(page.status).toBe(200);
@@ -173,7 +207,7 @@ describe("AgentClinic MVP", () => {
         }
     });
     it("shows empty states when lists have no records", async () => {
-        const instance = createApp({ databasePath: ":memory:", seed: false });
+        const instance = app(false);
         const agents = await (await instance.request("/agents")).text();
         const ailments = await (await instance.request("/ailments")).text();
         const therapies = await (await instance.request("/therapies")).text();
@@ -182,5 +216,24 @@ describe("AgentClinic MVP", () => {
         expect(ailments).toContain("No ailments are currently recorded.");
         expect(therapies).toContain("No therapies are currently listed.");
         expect(appointments).toContain("No appointments are currently booked.");
+    });
+    it("shows near-term local appointments on the dashboard and hides past ones", async () => {
+        const instance = app();
+        const soon = new Date(Date.now() + 60 * 60 * 1000);
+        const soonValue = localDateTimeStamp(soon);
+        const created = await instance.request("/appointments", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: `agentId=1&therapyId=1&scheduledAt=${soonValue}`,
+        });
+        expect(created.status).toBe(303);
+        await instance.request("/appointments", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: "agentId=1&therapyId=1&scheduledAt=2000-01-01T10:00",
+        });
+        const dashboard = await (await instance.request("/dashboard")).text();
+        expect(dashboard).toContain(formatAppointmentTime(soonValue));
+        expect(dashboard).not.toContain(formatAppointmentTime("2000-01-01T10:00"));
     });
 });

@@ -1,5 +1,5 @@
 import { Layout } from "../components/Layout.js";
-import type { Agent, Ailment } from "../db/types.js";
+import type { Agent, Ailment, Therapy } from "../db/types.js";
 
 type AilmentsListProps = {
   ailments: Ailment[];
@@ -38,9 +38,10 @@ export function AilmentsList({ ailments }: AilmentsListProps) {
 type AilmentDetailProps = {
   ailment: Ailment;
   agents: Agent[];
+  therapies: Therapy[];
 };
 
-export function AilmentDetail({ ailment, agents }: AilmentDetailProps) {
+export function AilmentDetail({ ailment, agents, therapies }: AilmentDetailProps) {
   return (
     <Layout title={`${ailment.name} · AgentClinic`}>
       <article>
@@ -54,6 +55,18 @@ export function AilmentDetail({ ailment, agents }: AilmentDetailProps) {
             {agents.map((agent) => (
               <li>
                 <a href={`/agents/${agent.id}`}>{agent.name}</a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <h2>Related therapies</h2>
+        {therapies.length === 0 ? (
+          <p>No therapies are currently associated with this ailment.</p>
+        ) : (
+          <ul>
+            {therapies.map((therapy) => (
+              <li>
+                <a href={`/therapies/${therapy.id}`}>{therapy.name}</a>
               </li>
             ))}
           </ul>

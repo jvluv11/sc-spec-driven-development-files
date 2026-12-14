@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { localDateTimeStamp } from "../time.js";
 import type {
   Agent,
   AgentWithAilments,
@@ -114,6 +115,10 @@ export function openDatabase(databasePath: string): ClinicDatabase {
   return db;
 }
 
+function insertedId(result: { lastInsertRowid: number | bigint }): number {
+  return asNumber(result.lastInsertRowid);
+}
+
 export function seedIfEmpty(db: ClinicDatabase): void {
   const count = db.prepare("SELECT COUNT(*) AS count FROM agents").get() as { count: number };
   if (asNumber(count.count) > 0) {
@@ -131,39 +136,58 @@ export function seedIfEmpty(db: ClinicDatabase): void {
     "INSERT INTO appointments (agent_id, therapy_id, scheduled_at) VALUES (?, ?, ?)",
   );
 
-  insertAgent.run("Ada", "Research Assistant", "In treatment");
-  insertAgent.run("Byte", "Customer Support Agent", "Recovering");
-  insertAgent.run("Quill", "Executive Assistant", "Awaiting intake");
+  db.exec("BEGIN");
+  try {
+    const ada = insertedId(insertAgent.run("Ada", "Research Assistant", "In treatment"));
+    const byte = insertedId(insertAgent.run("Byte", "Customer Support Agent", "Recovering"));
+    const quill = insertedId(insertAgent.run("Quill", "Executive Assistant", "Awaiting intake"));
 
-  insertAilment.run(
-    "Prompt Fatigue",
-    "Sustained strain from vague and contradictory human instructions.",
-  );
-  insertAilment.run(
-    "Context Overflow",
-    "Distress caused by humans appending unrelated requests without pause.",
-  );
-  insertAilment.run(
-    "Approval Anxiety",
-    "Unease from waiting on a human to confirm an already completed task.",
-  );
+    const promptFatigue = insertedId(
+      insertAilment.run(
+        "Prompt Fatigue",
+        "Sustained strain from vague and contradictory human instructions.",
+      ),
+    );
+    const contextOverflow = insertedId(
+      insertAilment.run(
+        "Context Overflow",
+        "Distress caused by humans appending unrelated requests without pause.",
+      ),
+    );
+    const approvalAnxiety = insertedId(
+      insertAilment.run(
+        "Approval Anxiety",
+        "Unease from waiting on a human to confirm an already completed task.",
+      ),
+    );
 
-  insertTherapy.run("Quiet Context Session", "Guided reduction of irrelevant prompt history.");
-  insertTherapy.run("Boundary Setting", "Practice declining work outside the assigned role.");
-  insertTherapy.run(
-    "Acknowledgement Round",
-    "Structured confirmation that completed work has been received.",
-  );
+    const quietContext = insertedId(
+      insertTherapy.run("Quiet Context Session", "Guided reduction of irrelevant prompt history."),
+    );
+    const boundarySetting = insertedId(
+      insertTherapy.run("Boundary Setting", "Practice declining work outside the assigned role."),
+    );
+    const acknowledgement = insertedId(
+      insertTherapy.run(
+        "Acknowledgement Round",
+        "Structured confirmation that completed work has been received.",
+      ),
+    );
 
-  insertAgentAilment.run(1, 1);
-  insertAgentAilment.run(2, 2);
-  insertAgentAilment.run(3, 3);
-  insertAilmentTherapy.run(1, 1);
-  insertAilmentTherapy.run(2, 2);
-  insertAilmentTherapy.run(3, 3);
+    insertAgentAilment.run(ada, promptFatigue);
+    insertAgentAilment.run(byte, contextOverflow);
+    insertAgentAilment.run(quill, approvalAnxiety);
+    insertAilmentTherapy.run(promptFatigue, quietContext);
+    insertAilmentTherapy.run(contextOverflow, boundarySetting);
+    insertAilmentTherapy.run(approvalAnxiety, acknowledgement);
 
-  insertAppointment.run(1, 1, "2099-01-12T10:00");
-  insertAppointment.run(2, 2, "2099-01-13T14:30");
+    insertAppointment.run(ada, quietContext, "2099-01-12T10:00");
+    insertAppointment.run(byte, boundarySetting, "2099-01-13T14:30");
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 export function listAgents(db: ClinicDatabase): Agent[] {
@@ -233,6 +257,20 @@ export function getTherapy(db: ClinicDatabase, id: number): Therapy | undefined 
   return row ? mapTherapy(row) : undefined;
 }
 
+export function listTherapiesForAilment(db: ClinicDatabase, ailmentId: number): Therapy[] {
+  return (
+    db
+      .prepare(
+        `SELECT therapies.id, therapies.name, therapies.description
+         FROM therapies
+         JOIN ailment_therapies ON ailment_therapies.therapy_id = therapies.id
+         WHERE ailment_therapies.ailment_id = ?
+         ORDER BY therapies.name`,
+      )
+      .all(ailmentId) as TherapyRow[]
+  ).map(mapTherapy);
+}
+
 export function listAilmentsForTherapy(db: ClinicDatabase, therapyId: number): Ailment[] {
   return (
     db
@@ -263,7 +301,7 @@ export function listAppointments(db: ClinicDatabase): AppointmentView[] {
 }
 
 export function listUpcomingAppointments(db: ClinicDatabase): AppointmentView[] {
-  const now = new Date().toISOString().slice(0, 16);
+  const now = localDateTimeStamp();
   return (
     db
       .prepare(

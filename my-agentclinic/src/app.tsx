@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
 import { html } from "hono/html";
 import {
@@ -15,6 +16,7 @@ import {
   listAilmentsForTherapy,
   listAppointments,
   listTherapies,
+  listTherapiesForAilment,
   listUpcomingAppointments,
   openDatabase,
   seedIfEmpty,
@@ -33,11 +35,18 @@ import {
   stylesheetFile,
   stylesheetHref,
 } from "./styles/stylesheet.js";
+import { isAppointmentTime } from "./time.js";
 
 export type CreateAppOptions = {
   databasePath?: string;
   seed?: boolean;
 };
+
+export type ClinicApp = Hono & {
+  closeDatabase: () => void;
+};
+
+const defaultDatabasePath = fileURLToPath(new URL("../data/agentclinic.db", import.meta.url));
 
 function parseId(value: string): number | null {
   if (!/^\d+$/.test(value)) {
@@ -54,15 +63,18 @@ function render(document: unknown) {
   return html`<!DOCTYPE html>${document}`;
 }
 
-export function createApp(options: CreateAppOptions = {}) {
-  const databasePath = options.databasePath ?? "data/agentclinic.db";
+export function createApp(options: CreateAppOptions = {}): ClinicApp {
+  const databasePath = options.databasePath ?? defaultDatabasePath;
   const shouldSeed = options.seed ?? true;
   const db: ClinicDatabase = openDatabase(databasePath);
   if (shouldSeed) {
     seedIfEmpty(db);
   }
 
-  const app = new Hono();
+  const app = new Hono() as ClinicApp;
+  app.closeDatabase = () => {
+    db.close();
+  };
 
   app.get(stylesheetHref, async (c) => {
     const css = await readFile(stylesheetFile, "utf8");
@@ -111,7 +123,13 @@ export function createApp(options: CreateAppOptions = {}) {
       return c.html(render(<NotFound />), 404);
     }
     return c.html(
-      render(<AilmentDetail ailment={ailment} agents={listAgentsForAilment(db, ailment.id)} />),
+      render(
+        <AilmentDetail
+          ailment={ailment}
+          agents={listAgentsForAilment(db, ailment.id)}
+          therapies={listTherapiesForAilment(db, ailment.id)}
+        />,
+      ),
     );
   });
 
@@ -129,7 +147,14 @@ export function createApp(options: CreateAppOptions = {}) {
   });
 
   app.get("/appointments", (c) =>
-    c.html(render(<AppointmentsList appointments={listAppointments(db)} />)),
+    c.html(
+      render(
+        <AppointmentsList
+          appointments={listAppointments(db)}
+          booked={c.req.query("booked") === "1"}
+        />,
+      ),
+    ),
   );
 
   app.get("/appointments/new", (c) =>
@@ -148,14 +173,20 @@ export function createApp(options: CreateAppOptions = {}) {
     const therapyId = parseId(therapyIdValue);
     const agent = agentId === null ? undefined : getAgent(db, agentId);
     const therapy = therapyId === null ? undefined : getTherapy(db, therapyId);
+    const missingRequired = !agentIdValue || !therapyIdValue || !scheduledAt || !agent || !therapy;
+    const invalidTime = Boolean(scheduledAt) && !isAppointmentTime(scheduledAt);
 
-    if (!agentIdValue || !therapyIdValue || !scheduledAt || !agent || !therapy) {
+    if (missingRequired || invalidTime) {
       return c.html(
         render(
           <BookingForm
             agents={agents}
             therapies={therapies}
-            error="Agent, therapy, and time are required."
+            error={
+              invalidTime && !missingRequired
+                ? "Enter a valid appointment time."
+                : "Agent, therapy, and time are required."
+            }
             values={{
               agentId: agentIdValue,
               therapyId: therapyIdValue,
@@ -168,7 +199,7 @@ export function createApp(options: CreateAppOptions = {}) {
     }
 
     createAppointment(db, agent.id, therapy.id, scheduledAt);
-    return c.redirect("/appointments", 303);
+    return c.redirect("/appointments?booked=1", 303);
   });
 
   app.notFound((c) => c.html(render(<NotFound />), 404));
@@ -176,6 +207,8 @@ export function createApp(options: CreateAppOptions = {}) {
   return app;
 }
 
-const app = createApp();
+const app = process.env.VITEST
+  ? createApp({ databasePath: ":memory:", seed: true })
+  : createApp();
 
 export default app;

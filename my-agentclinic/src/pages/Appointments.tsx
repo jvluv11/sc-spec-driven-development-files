@@ -1,14 +1,17 @@
 import { Layout } from "../components/Layout.js";
 import type { Agent, AppointmentView, Therapy } from "../db/types.js";
+import { formatAppointmentTime } from "../time.js";
 
 type AppointmentsListProps = {
   appointments: AppointmentView[];
+  booked?: boolean;
 };
 
-export function AppointmentsList({ appointments }: AppointmentsListProps) {
+export function AppointmentsList({ appointments, booked = false }: AppointmentsListProps) {
   return (
     <Layout title="Appointments · AgentClinic">
       <h1>Appointments</h1>
+      {booked ? <p class="confirmation-message">The appointment was booked.</p> : null}
       <p>
         <a href="/appointments/new">Book an appointment</a>
       </p>
@@ -32,7 +35,7 @@ export function AppointmentsList({ appointments }: AppointmentsListProps) {
                 <td>
                   <a href={`/therapies/${appointment.therapyId}`}>{appointment.therapyName}</a>
                 </td>
-                <td>{appointment.scheduledAt}</td>
+                <td class="appointment-time">{formatAppointmentTime(appointment.scheduledAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -59,7 +62,11 @@ export function BookingForm({ agents, therapies, error, values }: BookingFormPro
   return (
     <Layout title="Book appointment · AgentClinic">
       <h1>Book an appointment</h1>
-      {error ? <p class="validation-message">{error}</p> : null}
+      {error ? (
+        <p class="validation-message" role="alert">
+          {error}
+        </p>
+      ) : null}
       <form method="post" action="/appointments">
         <label>
           Agent

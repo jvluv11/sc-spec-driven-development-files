@@ -1,5 +1,6 @@
 import { Layout } from "../components/Layout.js";
 import type { AgentWithAilments, AppointmentView } from "../db/types.js";
+import { formatAppointmentTime } from "../time.js";
 
 type DashboardProps = {
   agentCount: number;
@@ -66,7 +67,7 @@ export function Dashboard({
                 <td>
                   <a href={`/therapies/${appointment.therapyId}`}>{appointment.therapyName}</a>
                 </td>
-                <td>{appointment.scheduledAt}</td>
+                <td class="appointment-time">{formatAppointmentTime(appointment.scheduledAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -82,7 +83,12 @@ export function Dashboard({
             <li>
               <a href={`/agents/${agent.id}`}>{agent.name}</a>
               {": "}
-              {agent.ailments.map((ailment) => ailment.name).join(", ")}
+              {agent.ailments.map((ailment, index) => (
+                <span>
+                  {index > 0 ? ", " : ""}
+                  <a href={`/ailments/${ailment.id}`}>{ailment.name}</a>
+                </span>
+              ))}
             </li>
           ))}
         </ul>

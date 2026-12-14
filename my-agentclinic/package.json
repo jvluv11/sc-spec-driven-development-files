@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "description": "",
   "type": "module",
-  "main": "dist/index.js",
+  "main": "dist/src/index.js",
   "scripts": {
-    "build": "tsc && mkdir -p dist/styles dist/src/styles && cp src/styles/style.css dist/styles/style.css && cp src/styles/style.css dist/src/styles/style.css",
+    "build": "tsc && mkdir -p dist/src/styles && cp src/styles/style.css dist/src/styles/style.css",
     "dev": "tsx src/index.tsx",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
