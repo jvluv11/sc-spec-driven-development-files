@@ -1,0 +1,96 @@
+/* Project-specific overrides on top of PicoCSS */
+:root {
+  --brand-orange: orange;
+  --brand-black: black;
+  --pico-primary: var(--brand-orange);
+  --pico-primary-hover: #cc7000;
+  --pico-primary-inverse: var(--brand-black);
+  --pico-color: var(--brand-black);
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+}
+
+body {
+  color: var(--brand-black);
+  background: #fffaf5;
+}
+
+header {
+  background: var(--brand-black);
+  color: #fff;
+  padding: var(--space-md);
+}
+
+header a,
+header strong {
+  color: #fff;
+}
+
+header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+  justify-content: space-between;
+}
+
+header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+main {
+  width: 100%;
+  max-width: 60rem;
+  margin-inline: auto;
+  padding: var(--space-md);
+}
+
+a {
+  color: #b45309;
+}
+
+button,
+[type="submit"] {
+  background: var(--brand-orange);
+  border-color: var(--brand-orange);
+  color: var(--brand-black);
+}
+
+.summary-grid {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.validation-message {
+  color: #9a3412;
+  font-weight: 600;
+}
+
+footer {
+  border-top: 1px solid var(--brand-orange);
+  color: var(--brand-black);
+  padding: var(--space-md);
+}
+
+@media (min-width: 640px) {
+  header,
+  main,
+  footer {
+    padding: var(--space-lg);
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
